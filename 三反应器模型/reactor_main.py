@@ -132,8 +132,9 @@ def main():
     bulk2_error = np.loadtxt('bulk2_error.txt', delimiter=",")
     bulk3_error = np.loadtxt('bulk3_error.txt', delimiter=",")
     # 初始状态
-    filename = 'initial_state.xlsx'
-    initial_state = pd.read_excel(filename, header=None, nrows=1).to_numpy()
+    filename = 'initial_state.xls'
+    df = pd.read_excel(filename, header=None, nrows=1)
+    initial_state = df.values
     initial_state = initial_state.flatten()
     init_state1= initial_state[0:35]
     init_state2 = initial_state[35:70]
