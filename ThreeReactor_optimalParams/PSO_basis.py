@@ -1,6 +1,6 @@
 import numpy as np
 import random
-
+import matplotlib.pyplot as plt
 
 def pso(N, Max_iteration, lb, ub, dim, fobj):
     # PSO Parameters
@@ -67,25 +67,31 @@ def pso(N, Max_iteration, lb, ub, dim, fobj):
 
 
 # Example usage:
-def objective_function(x):
-    return np.sum(x ** 2)  # Example objective function: Sphere function
+def rastrigin_function(x):
+    return 10 * len(x) + np.sum(x**2 - 10 * np.cos(2 * np.pi * x))
 
+def rosenbrock_function(x):
+    return sum(100.0 * (x[1:] - x[:-1]**2.0)**2.0 + (1 - x[:-1])**2.0)
 
 N = 50  # Number of particles
 Max_iteration = 500  # Maximum number of iterations
-lb = np.array([-10, -10])  # Lower bounds
-ub = np.array([10, 10])  # Upper bounds
-dim = 2  # Dimension of the search space
+# lb = np.array([-5.12, -5.12])
+# ub = np.array([5.12, 5.12])
+# dim = 2
 
-gBestScore, gBest, cg_curve = pso(N, Max_iteration, lb, ub, dim, objective_function)
+lb = np.array([-5, -5])
+ub = np.array([5, 5])
+dim = 2
 
-print("Global Best Score:", gBestScore)
-print("Global Best Position:", gBest)
+gBestScore, gBest, cg_curve = pso(N, Max_iteration, lb, ub, dim, rosenbrock_function)
 
-import matplotlib.pyplot as plt
+print("Global Best Score (Rastrigin):", gBestScore)
+print("Global Best Position (Rastrigin):", gBest)
 
 plt.plot(cg_curve)
 plt.xlabel('Iteration')
 plt.ylabel('Best Fitness')
-plt.title('Convergence Curve')
+plt.title('Convergence Curve (Rastrigin)')
 plt.show()
+
+

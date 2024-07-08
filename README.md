@@ -1,1 +1,3 @@
-# 三反应器模型
+# Three Reacator model & optiamlization of params
+
+## 
