@@ -420,4 +420,5 @@ class AllReactor():
         fit1, fit2, fit3, fit4, fit5, fit6, fit7, fit8= losses
         fit_all = 0.95*(fit1)+0.05*(fit2+fit3+fit4+fit5+fit6+fit7+fit8)
         print("fitness:",fit_all)
+        print("fit1:", fit1,"fit2:", fit2,"fit3:", fit3,"fit4:", fit4,"fit5:", fit5,"fit6:", fit6,"fit7:", fit7,"fit8:", fit8)
         return fit_all

@@ -488,6 +488,8 @@ class AllReactor():
         # 将处理后的loss变量赋值回原变量
         fit1, fit2, fit3, fit4, fit5, fit6, fit7, fit8, fit9, fit10,fit11 = losses
         fit_all = 0.95*(fit1+fit2)+0.05*(fit3+fit4+fit5+fit6+fit7+fit8+fit9+fit10+fit11)
+        print("fit1:", fit1, "fit2:", fit2, "fit3:", fit3, "fit4:", fit4, "fit5:", fit5, "fit6:", fit6, "fit7:", fit7,
+              "fit8:", fit8,"fit9:", fit9, "fit10:", fit10, "fit11:", fit11)
         print("fitness:",fit_all)
         return fit_all
 

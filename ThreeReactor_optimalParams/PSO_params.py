@@ -2,7 +2,7 @@ import numpy as np
 import random
 import matplotlib.pyplot as plt
 import reactor_stable_fit as rsf
-import simple_twoReactor_fit as ssf
+import simple_stable_fit as ssf
 import time
 
 # 该算法用于寻找最优参数
