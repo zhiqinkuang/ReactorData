@@ -400,6 +400,21 @@ class Reactor2():
         self.m2 = Rp2_2 / self.Rp_2
         self.m3 = Rp2_3 / self.Rp_2
         self.m4 = Rp2_4 / self.Rp_2
+    def get_plot_result(self,result):
+        Mn = result[:, 0]
+        Mw = result[:, 1]
+        tao_1 = result[-1, 4]
+        tao_2 = result[-1, 5]
+        tao_3 = result[-1, 6]
+        tao_4 = result[-1, 7]
+        PR = result[:, 9]
+        W_1 = 2.3026 * self.MW * self.MW * tao_1 * tao_1 * np.exp(-self.MW * tao_1) * self.m1
+        W_2 = 2.3026 * self.MW * self.MW * tao_2 * tao_2 * np.exp(-self.MW * tao_2) * self.m2
+        W_3 = 2.3026 * self.MW * self.MW * tao_3 * tao_3 * np.exp(-self.MW * tao_3) * self.m3
+        W_4 = 2.3026 * self.MW * self.MW * tao_4 * tao_4 * np.exp(-self.MW * tao_4) * self.m4
+        W = W_1 + W_2 + W_3 + W_4
+
+        return Mn, Mw, PR, W, W_1, W_2, W_3, W_4
     # 显示结果
     def plot_result(self, time, result):
         Mn = result[:, 0]

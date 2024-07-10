@@ -8,6 +8,7 @@ from scipy.integrate import solve_ivp
 import csv
 import pandas as pd
 import pickle
+import math
 
 class AllReactor():
     def __int__(self):
@@ -416,8 +417,8 @@ class AllReactor():
         # print("lastest data",initial_state)
         # print("F1out",F1out)
         # print(time)
-        [Mn2, Mw2, PR2, W2, W2_1, W2_2, W2_3, W2_4] = reactor2.plot_result(time, bulk2_result)
-        [Mn3, Mw3, PR3, W3, W3_1, W3_2, W3_3, W3_4] = reactor3.plot_result(time, bulk3_result)
+        [Mn2, Mw2, PR2, W2, W2_1, W2_2, W2_3, W2_4] = reactor2.get_plot_result(bulk2_result)
+        [Mn3, Mw3, PR3, W3, W3_1, W3_2, W3_3, W3_4] = reactor3.get_plot_result(bulk3_result)
 
         # # 创建变量字典
         # variables = {
@@ -474,6 +475,18 @@ class AllReactor():
         fit10 = sum((ai - bi) ** 2 for ai, bi in zip(W2_3, W2_3_data))+sum((ai - bi) ** 2 for ai, bi in zip(W3_3, W3_3_data))
         fit11 = sum((ai - bi) ** 2 for ai, bi in zip(W2_4, W2_4_data))+sum((ai - bi) ** 2 for ai, bi in zip(W3_4, W3_4_data))
 
+        # 调整fitness
+
+        # 将loss变量存入列表中，便于循环处理
+        losses = [fit1, fit2, fit3, fit4, fit5, fit6, fit7, fit8, fit9, fit10, fit11]
+
+        # 遍历每个loss变量，检查是否为非实数或NaN
+        for i in range(len(losses)):
+            if not math.isfinite(losses[i]):  # 检查是否为实数且不是NaN
+                losses[i] = 1e20
+
+        # 将处理后的loss变量赋值回原变量
+        fit1, fit2, fit3, fit4, fit5, fit6, fit7, fit8, fit9, fit10,fit11 = losses
         fit_all = 0.95*(fit1+fit2)+0.05*(fit3+fit4+fit5+fit6+fit7+fit8+fit9+fit10+fit11)
         print("fitness:",fit_all)
         return fit_all
