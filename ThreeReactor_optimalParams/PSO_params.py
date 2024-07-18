@@ -13,7 +13,7 @@ class PSO:
         self.lb = np.array([1e5, 4e5, 4.0e5, 1.7e5, 7.0e3, 4.3e3, 1.5e3, 1.3e2, 3.5e2, 3.0e2, 1.5e2, 2.5e1, 0.5])  # 下界
         self.ub = np.array([5e5, 1e6, 1.4e6, 5.3e5, 2.1e4, 2.2e4, 6.3e3, 1.0e3, 1.5e3, 1.5e3, 1.0e3, 1.5e2, 0.7])  # 上界
         self.dim = 13  # 维度
-        self.all_reactor = ssf.AllReactor()
+        self.all_reactor = rsf.AllReactor()
 
     def pso(self, fobj):
         # PSO Parameters
@@ -88,7 +88,12 @@ class PSO:
     def rosenbrock_function(self,x):
         return sum(100.0 * (x[1:] - x[:-1]**2.0)**2.0 + (1 - x[:-1])**2.0)
     def three_reactor_fit(self,x):
-        return self.all_reactor.stable_fitness(x)
+        try:
+            fitValue=self.all_reactor.stable_fitness(x)
+        except Exception as e:
+            print("计算出界",e)
+            fitValue=1.1e22
+        return fitValue
 
     def plot_res(self,cg_curve):
         plt.plot(cg_curve)

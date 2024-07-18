@@ -104,7 +104,7 @@ model.to(device)
 optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
 
 # 训练模型
-num_epochs = 20000
+num_epochs = 5000
 for epoch in range(num_epochs):
     optimizer.zero_grad()
     loss = loss_fn(model, time, data)

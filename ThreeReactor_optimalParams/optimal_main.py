@@ -19,7 +19,7 @@ def main():
 
     kd2 = 0.65
     x=[kp21, kp22, kp23, kp24, ktr21, ktr22, ktr23, ktr24, ktM21, ktM22, ktM23, ktM24, kd2]
-    fitvalue = ssf.AllReactor().stable_fitness(x)
+    fitvalue = fit.AllReactor().stable_fitness(x)
 
     print("最后适应度值：", fitvalue)
 # lb = np.array([1e5, 4e5, 4.0e5, 1.7e5, 7.0e3, 4.3e3, 1.5e3, 1.3e2, 3.5e2, 3.0e2, 1.5e2, 2.5e1, 0.5])  # 下界
