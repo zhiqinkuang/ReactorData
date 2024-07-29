@@ -112,7 +112,7 @@ class PINN_Model():
     def train(self):
         model = self.dnn
         model.xavier_init()
-        num_epochs = 10000
+        num_epochs = 100000
         start_time = time.time()
         for epoch in range(num_epochs):
             for batch_idx, (inputs, labels) in enumerate(self.train_loader):
