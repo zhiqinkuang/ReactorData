@@ -3,6 +3,9 @@ import torch.nn as nn
 import numpy as np
 import matplotlib.pyplot as plt
 from torch.autograd import grad
+from torch.utils.data import DataLoader, TensorDataset
+import PINN_Model as net_model
+import numpy as np
 
 def main():
     # ***************加载训练数据**************
@@ -11,15 +14,16 @@ def main():
     t_train = data['time']
     x_train = data['x']
     # 变为张量
-    x_train = torch.from_numpy(x_train).float()
-    t_train = torch.from_numpy(t_train).float()
-    # 变为变量
-    x_train.requires_grad_(True)
-    t_train.requires_grad_(True)
-
     #定义设备
     # 检查是否有GPU设备
+
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    layers =[1,40,40,40,3]
+
+    net=net_model.PINN_Model(x_train, t_train,np.array([0.0,0.0,0.0]),np.array([0.0]),np.array([0.0,0.0,0.0]),device,layers)
+    net.train()
+
+
 
 
 
