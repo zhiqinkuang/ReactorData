@@ -1,5 +1,7 @@
 import torch
 import torch.nn as nn
+import time
+import numpy as np
 from collections import OrderedDict
 from torch.utils.data import DataLoader, TensorDataset,Dataset
 
@@ -20,12 +22,12 @@ class DNN(nn.Module):
 
         super(DNN, self).__init__()
         self.depth = len(layers) - 1
-        self.activation = nn.Tanh                                                 # Activation function for each layer
+        self.activation = nn.GELU                                                # Activation function for each layer
         layer_list = list()
 
         for i in range(self.depth - 1):
             layer_list.append(('Linear_Layer_%d'% i, nn.Linear(layers[i], layers[i + 1])))      # Linear layer
-            layer_list.append(('ReLU_Layer_%d' % i, self.activation()))                         # Activation layer
+            layer_list.append(('GELU_Layer_%d' % i, self.activation()))                         # Activation layer
 
         layer_list.append(('Layer_%d' % (self.depth - 1), nn.Linear(layers[-2], layers[-1])))   # Append solution layer to list
         layerDict = OrderedDict(layer_list)                                                     # Recalls the order of entries
@@ -62,16 +64,23 @@ class PINN_Model():
         self.dnn = DNN(layers).to(device)
         self.dnn.register_parameter('params',self.params)
         self.loss_method = nn.MSELoss(reduction='mean')
-        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=0.001)
+        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=0.0001)
         self.dnn.xavier_init()
         # 创建 TensorDataset 和 DataLoader
         dataset = CustomDataset(self.t_train, self.x_train)
         self.train_loader = DataLoader(dataset=dataset, batch_size=20, shuffle=False)
 
 
+
     def net_y(self,t):
         y= self.dnn(t)
         return y
+
+    def loss_init(self):
+        y =self.net_y(self.t_i)
+        init_loss = torch.mean((y - self.x_i)**2)
+        return init_loss
+
 
     def Lorenz_system(self,x, y,params):
         """Lorenz system.
@@ -97,29 +106,31 @@ class PINN_Model():
         params = self.params
         ode_loss = self.Lorenz_system(t, y, params)
         obs_loss = torch.mean((y - labels)**2)
+        init_loss =self.loss_init()
         return ode_loss+obs_loss
 
     def train(self):
-          # 这里假设你有一个6层的网络
         model = self.dnn
         model.xavier_init()
         num_epochs = 10000
+        start_time = time.time()
         for epoch in range(num_epochs):
             for batch_idx, (inputs, labels) in enumerate(self.train_loader):
                 # 前向传播
                 inputs = inputs.unsqueeze(1)
                 loss = self.loss_func(inputs,labels)
-
-
                 # 反向传播和优化
                 self.optimizer.zero_grad()
                 loss.backward()
                 self.optimizer.step()
             if (epoch + 1) % 100 == 0:
                 print(f'Epoch [{epoch + 1}/{num_epochs}], Loss: {loss.item():.4f}')
-
+        end_time = time.time()  # 记录训练结束时间
         print("训练完成")
-        print("params",self.params)
+        print("训练时间：{:.2f}秒".format(end_time - start_time))
+        print("最终params",self.params)
+
+
 
 
 

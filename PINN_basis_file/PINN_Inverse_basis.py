@@ -20,7 +20,7 @@ def main():
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     layers =[1,40,40,40,3]
 
-    net=net_model.PINN_Model(x_train, t_train,np.array([0.0,0.0,0.0]),np.array([0.0]),np.array([0.0,0.0,0.0]),device,layers)
+    net=net_model.PINN_Model(x_train, t_train,np.array([-8.0,7.0,27.0]),np.array([0.0]),np.array([1.0,1.0,1.0]),device,layers)
     net.train()
 
 
