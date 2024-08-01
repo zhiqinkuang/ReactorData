@@ -78,7 +78,9 @@ class PINN_Model():
 
     def loss_init(self):
         y =self.net_y(self.t_i)
-        init_loss = torch.mean((y - self.x_i)**2)
+        y1, y2, y3 = y[0], y[1], y[2]
+        l1, l2, l3 = self.x_i[0], self.x_i[1], self.x_i[2]
+        init_loss = (l1 - y1)**2+(l2 - y2)**2+(l3 - y3)**2
         return init_loss
 
 
@@ -98,21 +100,23 @@ class PINN_Model():
         fit2=dy2_x - y1 * (C2 - y3) + y2
         fit3=dy3_x - y1 * y2 + C3 * y3
 
-        return torch.mean(fit1**2 + fit2**2 + fit3**2)
+        return fit1**2 + fit2**2 + fit3**2
 
 
     def loss_func(self,t,labels):
         y =self.net_y(t)
+        y1, y2, y3 = y[:, 0:1], y[:, 1:2], y[:, 2:]
+        l1, l2, l3 =labels[:, 0:1], labels[:, 1:2], labels[:, 2:]
         params = self.params
-        ode_loss = self.Lorenz_system(t, y, params)
-        obs_loss = torch.mean((y - labels)**2)
-        init_loss =self.loss_init()
-        return ode_loss+obs_loss
+        ode_loss = torch.mean(self.Lorenz_system(t, y, params))
+        obs_loss = torch.mean((l1 - y1)**2+(l2 - y2)**2+(l3 - y3)**2)
+        init_loss =torch.mean(self.loss_init())
+        return ode_loss.sum()+obs_loss.sum()+init_loss.sum()
 
     def train(self):
         model = self.dnn
         model.xavier_init()
-        num_epochs = 100000
+        num_epochs = 10000
         start_time = time.time()
         for epoch in range(num_epochs):
             for batch_idx, (inputs, labels) in enumerate(self.train_loader):
