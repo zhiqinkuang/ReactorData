@@ -1,63 +1,79 @@
 import numpy as np
+from scipy.stats import cauchy
 import matplotlib.pyplot as plt
 
 
-def rastrigin_function(x):
-    return 10 * len(x) + np.sum(x ** 2 - 10 * np.cos(2 * np.pi * x))
+class SHADE:
+    def __init__(self, obj_func, dim, pop_size=100, max_gen=1000):
+        self.obj_func = obj_func
+        self.dim = dim
+        self.pop_size = pop_size
+        self.max_gen = max_gen
+        self.H = 100  # History size
+        self.M_cr = np.full(self.H, 0.5)
+        self.M_f = np.full(self.H, 0.5)
+        self.pop = np.random.rand(self.pop_size, self.dim) * 10 - 5  # Initialize in range [-5, 5]
+        self.fitness = np.apply_along_axis(self.obj_func, 1, self.pop)
+        self.archive = []
+        self.best_fitness_history = []
 
-def rosenbrock_function(x):
-    return sum(100.0 * (x[1:] - x[:-1]**2.0)**2.0 + (1 - x[:-1])**2.0)
+    def evolve(self):
+        gen = 0
+        while gen < self.max_gen:
+            new_pop = np.zeros_like(self.pop)
+            for i in range(self.pop_size):
+                idxs = [idx for idx in range(self.pop_size) if idx != i]
+                x = self.pop[i]
+                r1, r2, r3 = self.pop[np.random.choice(idxs, 3, replace=False)]
+                jrand = np.random.randint(self.dim)
 
-def de(N, Max_iteration, lb, ub, dim, fobj, F=0.5, CR=0.9):
-    # DE Parameters
-    pop = np.random.rand(N, dim) * (ub - lb) + lb
-    pop_score = np.array([fobj(ind) for ind in pop])
-    best_idx = np.argmin(pop_score)
-    gBest = pop[best_idx]
-    gBestScore = pop_score[best_idx]
-    cg_curve = np.zeros(Max_iteration)
+                cr = np.clip(np.random.normal(self.M_cr[gen % self.H], 0.1), 0, 1)
+                f = np.clip(cauchy.rvs(self.M_f[gen % self.H], 0.1), 0, 1)
 
-    for l in range(Max_iteration):
-        for i in range(N):
-            # Mutation
-            idxs = [idx for idx in range(N) if idx != i]
-            a, b, c = pop[np.random.choice(idxs, 3, replace=False)]
-            mutant = np.clip(a + F * (b - c), lb, ub)
+                v = x + f * (r1 - r2 + r3 - x)
+                u = np.where(np.random.rand(self.dim) < cr, v, x)
+                u[jrand] = v[jrand]
 
-            # Crossover
-            cross_points = np.random.rand(dim) < CR
-            if not np.any(cross_points):
-                cross_points[np.random.randint(0, dim)] = True
-            trial = np.where(cross_points, mutant, pop[i])
+                new_fitness = self.obj_func(u)
+                if new_fitness < self.fitness[i]:
+                    new_pop[i] = u
+                    self.archive.append(self.pop[i])
+                    self.M_cr[gen % self.H] = cr
+                    self.M_f[gen % self.H] = f
+                else:
+                    new_pop[i] = self.pop[i]
 
-            # Selection
-            f_trial = fobj(trial)
-            if f_trial < pop_score[i]:
-                pop[i] = trial
-                pop_score[i] = f_trial
-                if f_trial < gBestScore:
-                    gBest = trial
-                    gBestScore = f_trial
+            self.pop = new_pop
+            self.fitness = np.apply_along_axis(self.obj_func, 1, self.pop)
 
-        cg_curve[l] = gBestScore
+            # 记录每代的最佳适应度
+            best_fitness = np.min(self.fitness)
+            self.best_fitness_history.append(best_fitness)
 
-    return gBestScore, gBest, cg_curve
+            gen += 1
+
+        best_idx = np.argmin(self.fitness)
+        return self.pop[best_idx], self.fitness[best_idx]
 
 
-# Example usage:
-N = 50  # Number of individuals
-Max_iteration = 500  # Maximum number of iterations
-lb = np.array([-5, -5])
-ub = np.array([5, 5])
-dim = 2
+# 目标函数示例：Rastrigin 函数
+def rastrigin(x):
+    return 10 * len(x) + sum(xi ** 2 - 10 * np.cos(2 * np.pi * xi) for xi in x)
 
-gBestScore, gBest, cg_curve = de(N, Max_iteration, lb, ub, dim, rosenbrock_function)
 
-print("Global Best Score (DE, Rastrigin):", gBestScore)
-print("Global Best Position (DE, Rastrigin):", gBest)
+# 使用 SHADE 优化 2 维 Rastrigin 函数
+shade = SHADE(obj_func=rastrigin, dim=2, pop_size=100, max_gen=1000)
+best_solution, best_fitness = shade.evolve()
 
-plt.plot(cg_curve)
-plt.xlabel('Iteration')
-plt.ylabel('Best Fitness')
-plt.title('Convergence Curve (DE, Rastrigin)')
+print("最佳解决方案：", best_solution)
+print("最佳适应度：", best_fitness)
+
+# 绘制收敛曲线
+plt.figure(figsize=(10, 6))
+plt.plot(shade.best_fitness_history, label='Best Fitness')
+plt.xlabel('Generation')
+plt.ylabel('Fitness')
+plt.title('Convergence Curve')
+plt.legend()
+plt.grid(True)
 plt.show()
