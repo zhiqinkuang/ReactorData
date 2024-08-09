@@ -57,10 +57,59 @@ class DNN(nn.Module):
         out = self.layers(x)
         return out
 
+# 用于参数估计的网络
+class DNN2(nn.Module):
+    def __init__(self, layers):
+        super(DNN2, self).__init__()
+        self.depth = len(layers) - 1
+        self.activation = nn.GELU  # Activation function for hidden layers
+        layer_list = list()
 
+        # Create layers for the network
+        for i in range(self.depth - 1):
+            layer_list.append(('Linear_Layer_%d' % i, nn.Linear(layers[i], layers[i + 1])))  # Linear layer
+            layer_list.append(('GELU_Layer_%d' % i, self.activation()))  # Activation layer
+
+        # Add the final linear layer
+        layer_list.append(('Linear_Layer_%d' % (self.depth - 1), nn.Linear(layers[-2], layers[-1])))
+
+        # Create the ordered dictionary of layers
+        layerDict = OrderedDict(layer_list)
+        self.layers = nn.Sequential(layerDict)
+
+        # Add Sigmoid activation function for output
+        self.sigmoid = nn.Sigmoid()
+
+    def xavier_init(self):
+        # Use Xavier initialization for network weights
+        for m in self.modules():
+            if isinstance(m, nn.Linear):
+                nn.init.xavier_uniform_(m.weight)
+                if m.bias is not None:
+                    nn.init.constant_(m.bias, 0)  # Initialize biases to 0
+
+    def init_normal(self):
+        # Use Kaiming normal initialization
+        for m in self.modules():
+            if isinstance(m, nn.Linear):
+                nn.init.kaiming_normal_(m.weight, nonlinearity='relu')
+                if m.bias is not None:
+                    nn.init.constant_(m.bias, 0)  # Initialize biases to 0
+
+    def constant_init(self, val):
+        # Use constant initialization for weights and biases
+        for m in self.modules():
+            if isinstance(m, nn.Linear):
+                nn.init.constant_(m.weight, val)
+                nn.init.constant_(m.bias, val)
+
+    def forward(self, x):
+        out = self.layers(x)
+        out = self.sigmoid(out)  # Ensure the output is in the range [0, 1]
+        return out
 
 class PINN_Model():
-    def __init__(self, input_x, input_t, x_obs, t_obs, x_i, t_i, device, layers,layers2,num_epochs):
+    def __init__(self, input_x, input_t, x_obs, t_obs, x_i, t_i, device, layers,layers2,min_values,max_values,num_epochs):
         # 变为张量
         self.num_epochs=num_epochs
         self.x_train = torch.from_numpy(input_x).float().requires_grad_(True).to(device)
@@ -69,8 +118,10 @@ class PINN_Model():
         self.t_obs = torch.from_numpy(t_obs).float().requires_grad_(True).to(device)
         self.x_i = torch.from_numpy(x_i).float().requires_grad_(True).to(device)
         self.t_i = torch.from_numpy(t_i).float().requires_grad_(True).to(device)
+        self.min_values = torch.from_numpy(min_values).float().to(device).unsqueeze(0)
+        self.max_values = torch.from_numpy(max_values).float().to(device).unsqueeze(0)
         self.dnn = DNN(layers).to(device)
-        self.dnn2 = DNN(layers2).to(device)
+        self.dnn2 = DNN2(layers2).to(device)
         self.param_history =[]
         self.loss_method = nn.MSELoss()
         self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=1e-3, betas = (0.9,0.99),eps = 10**-15)
@@ -79,22 +130,19 @@ class PINN_Model():
         self.dnn2.init_normal()
         # 创建 观测点的数据集
 
-
-
-
     def net_y(self,t):
         y= self.dnn(t)
         return y
 
     def net2_y(self,t):
-        y= self.dnn2(t)
-        return y
+        y = self.dnn2(t)
+        out = self.min_values + (self.max_values - self.min_values) * y
+        return out
 
     def loss_init(self):
-        y =self.net_y(self.t_i)
+        y = self.net_y(self.t_i)
         init_loss = self.loss_method(y, self.x_i)
         return init_loss
-
 
     def Lorenz_system(self,x, y,params):
         """Lorenz system.
@@ -133,7 +181,7 @@ class PINN_Model():
         model.xavier_init()
         num_epochs = self.num_epochs
         start_time = time.time()
-        decay_rate=0.3
+        decay_rate = 0.3
         scheduler_c = torch.optim.lr_scheduler.StepLR(self.optimizer, step_size=num_epochs, gamma=decay_rate)
         scheduler_c2 = torch.optim.lr_scheduler.StepLR(self.optimizer2, step_size=num_epochs, gamma=decay_rate)
         for epoch in range(num_epochs):

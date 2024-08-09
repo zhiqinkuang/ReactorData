@@ -29,8 +29,11 @@ def main():
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     layers =[1,50,50,50,50,3]
     layers2 = [1, 50, 50, 50,50, 3]
+    # 设置训练参数的上下边界
+    min_values = np.array([5.0, 10.0, 1.0])
+    max_values = np.array([20.0, 20.0, 20.0])
 
-    net=net_model.PINN_Model(x_train, t_train,x_obs,t_obs,np.array([-8.0,7.0,27.0]),np.array([0.0]),device,layers, layers2,50000)
+    net=net_model.PINN_Model(x_train, t_train,x_obs,t_obs,np.array([-8.0,7.0,27.0]),np.array([0.0]),device,layers, layers2,min_values,max_values,50000)
     net.train()
 
 
