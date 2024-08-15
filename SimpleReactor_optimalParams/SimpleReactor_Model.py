@@ -5,6 +5,7 @@ import numpy as np
 from collections import OrderedDict
 from torch.utils.data import DataLoader, TensorDataset,Dataset
 
+# 批处理的时候使用
 class CustomDataset(Dataset):
     def __init__(self, data, labels):
         self.data = data
@@ -22,12 +23,12 @@ class DNN(nn.Module):
 
         super(DNN, self).__init__()
         self.depth = len(layers) - 1
-        self.activation = nn.GELU                                                # Activation function for each layer
+        self.activation = nn.Tanh                                       # Activation function for each layer
         layer_list = list()
 
         for i in range(self.depth - 1):
             layer_list.append(('Linear_Layer_%d'% i, nn.Linear(layers[i], layers[i + 1])))      # Linear layer
-            layer_list.append(('GELU_Layer_%d' % i, self.activation()))                         # Activation layer
+            layer_list.append(('Tanh_Layer_%d' % i, self.activation()))                         # Activation layer
 
         layer_list.append(('Layer_%d' % (self.depth - 1), nn.Linear(layers[-2], layers[-1])))   # Append solution layer to list
         layerDict = OrderedDict(layer_list)                                                     # Recalls the order of entries
@@ -59,12 +60,16 @@ class DNN(nn.Module):
 
 
 class PINN_Model():
-    def __init__(self, input_x, input_t, x_obs, t_obs, x_i, t_i, params, device, layers,num_epochs):
+    def __init__(self, input_x, input_t, x_obs, t_obs, x_i, t_i, params, device, layers,num_epochs,weights):
         # 变为张量
         self.num_epochs=num_epochs
         self.x_train = torch.from_numpy(input_x).float().requires_grad_(True).to(device)
         self.t_train = torch.from_numpy(input_t).float().requires_grad_(True).to(device)
-        self.x_obs= torch.from_numpy(x_obs).float().requires_grad_(True).to(device)
+        x_obs= torch.from_numpy(x_obs).float().requires_grad_(True).to(device)
+        labels_X0 = x_obs[:, 7:8]
+        labels_X1 = x_obs[:, 8:9]
+        labels_X2 = x_obs[:, 9:10]
+        self.x_obs = torch.cat((labels_X0, labels_X1, labels_X2), dim=1)
         self.t_obs = torch.from_numpy(t_obs).float().requires_grad_(True).to(device)
         self.x_i = torch.from_numpy(x_i).float().requires_grad_(True).to(device)
         self.t_i = torch.from_numpy(t_i).float().requires_grad_(True).to(device)
@@ -72,8 +77,9 @@ class PINN_Model():
         self.dnn = DNN(layers).to(device)
         self.dnn.register_parameter('params',self.params)
         self.loss_method = nn.MSELoss()
-        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=1e-3, betas = (0.9,0.99),eps = 10**-15)
+        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=1e-2, betas = (0.9,0.99),eps = 10**-15)
         self.dnn.init_normal()
+        self.weights =weights
         # 创建 观测点的数据集
 
 
@@ -81,20 +87,17 @@ class PINN_Model():
 
     def net_y(self,t):
         y= self.dnn(t)
+        y = self.output_transform(t,y)
         return y
 
     def loss_init(self):
         y =self.net_y(self.t_i)
+        y = y.view(len(y), -1)
         init_loss = self.loss_method(y, self.x_i)
         return init_loss
 
 
-    def Lorenz_system(self,x, y,params):
-        """Lorenz system.
-        dy1/dx = 10 * (y2 - y1)
-        dy2/dx = y1 * (15 - y3) - y2
-        dy3/dx = y1 * y2 - 8/3 * y3
-        """
+    def ode_system(self,t, y,params):
         C = y[:, 0:1]
         S0 = y[:, 1:2]
         M = y[:, 2:3]
@@ -120,31 +123,117 @@ class PINN_Model():
         tau = 10
         s = 60 * 1 / 600
 
-        dt1 = t - torch.tensor([60 * 1.5])
-        dt2 = t - torch.tensor([60 * 3.0])
-        dt3 = t - torch.tensor([60 * 4.5])
+        dt1 = t - torch.tensor([60 * 1.5*0.01])
+        dt2 = t - torch.tensor([60 * 3.0*0.01])
+        dt3 = t - torch.tensor([60 * 4.5*0.01])
 
-        dy1_x = torch.autograd.grad(outputs=y1, inputs=x, grad_outputs=torch.ones_like(y1), create_graph=True)[0]
-        dy2_x = torch.autograd.grad(outputs=y2, inputs=x, grad_outputs=torch.ones_like(y2), create_graph=True)[0]
-        dy3_x = torch.autograd.grad(outputs=y3, inputs=x, grad_outputs=torch.ones_like(y3), create_graph=True)[0]
+        # 导入估计参数
+        kp_ = params[0]
+        ktb_ = params[1]
+        ktH_ = params[2]
+        kd_ =params[3]
+        kCSA0_ =params[4]
 
-        fit1 = dy1_x - C1 * (y2 - y1)
-        fit2 = dy2_x - y1 * (C2 - y3) + y2
-        fit3 = dy3_x - y1 * y2 + C3 * y3
+        kp = kp_ * 1e4 * 60
+        ki = kp
+        ktb = ktb_ * 10 * 60
+        # ktb = 5 * 60
+        # ktH = 0.5e3 * 60
+        ktH = ktH_ * 1e3 * 60
+        # kd = 0.001 * 60
+        kd = kd_ * 60
+        # kCSA0 = 0.9e5 * 60
+        kCSA0 = kCSA0_ * 1e5 * 60
+        kCSA = kCSA0
+
+        # 微分方程
+        dCdt   = torch.autograd.grad(outputs=C, inputs=t, grad_outputs=torch.ones_like(C), create_graph=True)[0]
+        dS0dt  = torch.autograd.grad(outputs=S0, inputs=t, grad_outputs=torch.ones_like(S0), create_graph=True)[0]
+        dMdt   = torch.autograd.grad(outputs=M, inputs=t, grad_outputs=torch.ones_like(M), create_graph=True)[0]
+        dH2dt  = torch.autograd.grad(outputs=H2, inputs=t, grad_outputs=torch.ones_like(H2), create_graph=True)[0]
+        dY0dt  = torch.autograd.grad(outputs=Y0, inputs=t, grad_outputs=torch.ones_like(Y0), create_graph=True)[0]
+        dY1dt  = torch.autograd.grad(outputs=Y1, inputs=t, grad_outputs=torch.ones_like(Y1), create_graph=True)[0]
+        dY2dt  = torch.autograd.grad(outputs=Y2, inputs=t, grad_outputs=torch.ones_like(Y2), create_graph=True)[0]
+        dX0dt  = torch.autograd.grad(outputs=X0, inputs=t, grad_outputs=torch.ones_like(X0), create_graph=True)[0]
+        dX1dt  = torch.autograd.grad(outputs=X1, inputs=t, grad_outputs=torch.ones_like(X1), create_graph=True)[0]
+        dX2dt  = torch.autograd.grad(outputs=X2, inputs=t, grad_outputs=torch.ones_like(X2), create_graph=True)[0]
+        dSX0dt = torch.autograd.grad(outputs=SX0, inputs=t, grad_outputs=torch.ones_like(SX0), create_graph=True)[0]
+        dSX1dt = torch.autograd.grad(outputs=SX1, inputs=t, grad_outputs=torch.ones_like(SX1), create_graph=True)[0]
+        dSX2dt = torch.autograd.grad(outputs=SX2, inputs=t, grad_outputs=torch.ones_like(SX2), create_graph=True)[0]
+
+        # 输出微分方程误差
+        fit1 = dCdt + (ki * M + kd + s) * C - (ktb + ktH * H2 + kCSA0 * S0) * Y0 - Cin
+        fit2 = dS0dt + (kCSA0 * Y0 + s) * S0 - Sin - 0.5 * (torch.sign(dt2) + 1) * Sin
+        fit3 = dMdt + (ki * C + kp * Y0 + s) * M - Min - 0.5 * (torch.sign(dt1) + 1) * Min
+        fit4 = dH2dt + (ktH * Y0 + s) * H2 - Hin - 0.5 * (torch.sign(dt3) + 1) * Hin
+
+        fit5 = dY0dt - (ki * M * C) + (ktb + ktH * H2 + kd + kCSA0 * S0 + s) * Y0
+        fit6 = dY1dt - (ki * M * C) - (kp * M * Y0) + (ktb + ktH * H2 + kd + kCSA0 * S0 + kCSA * SX0 + s) * Y1 - kCSA * SX1 * Y0
+        fit7 = dY2dt - (ki * M * C) - (kp * M * (Y0 + 2 * Y1)) + (ktb + ktH * H2 + kd + kCSA0 * S0 + kCSA * SX0 + s) * Y2 - kCSA * SX2 * Y0
+
+        fit8 = dX0dt - ki * M * C + s * Y0 + s * X0 + s * SX0
+        fit9 = dX1dt - ki * M * C - kp * M * Y0 + s * Y1 + s * X1 + s * SX1
+        fit10 = dX2dt - ki * M * C - kp * M * Y0 - 2 * kp * M * Y1 + s * Y2 + s * X2 + s * SX2
+
+        fit11 = dSX0dt - kCSA0 * S0 * Y0 + s * SX0
+        fit12 = dSX1dt - (kCSA0 * S0 + kCSA * SX0) * Y1 + (kCSA * Y0 + s) * SX1
+        fit13 = dSX2dt - (kCSA0 * S0 + kCSA * SX0) * Y2 + (kCSA * Y0 + s) * SX2
 
         loss1 = self.loss_method(fit1, torch.zeros_like(fit1))
         loss2 = self.loss_method(fit2, torch.zeros_like(fit2))
         loss3 = self.loss_method(fit3, torch.zeros_like(fit3))
+        loss4 = self.loss_method(fit4, torch.zeros_like(fit4))
+        loss5 = self.loss_method(fit5, torch.zeros_like(fit5))
+        loss6 = self.loss_method(fit6, torch.zeros_like(fit6))
+        loss7 = self.loss_method(fit7, torch.zeros_like(fit7))
+        loss8 = self.loss_method(fit8, torch.zeros_like(fit8))
+        loss9 = self.loss_method(fit9, torch.zeros_like(fit9))
+        loss10= self.loss_method(fit10, torch.zeros_like(fit10))
+        loss11= self.loss_method(fit11, torch.zeros_like(fit11))
+        loss12= self.loss_method(fit12, torch.zeros_like(fit12))
+        loss13= self.loss_method(fit13, torch.zeros_like(fit13))
 
-        return loss1 + loss2 + loss3
-    def loss_func(self,t,labels):
-        y =self.net_y(t)
+        #给loss 进行加权
+        loss_list=[loss1,loss2,loss3,loss4,loss5,loss6,loss7,loss8,loss9,loss10,loss11,loss12,loss13]
+        total_loss = sum(weight * loss for weight, loss in zip(self.weights[:13], loss_list))
+        return total_loss
+
+        # return loss1 + loss2 + loss3 + loss4 + loss5 + loss6 + loss7 + loss8 + loss9 + loss10 + loss11 + loss12 + loss13
+    def loss_obs(self):
+        y = self.net_y(self.t_obs)
         out = y.view(len(y), -1)
-        obs_loss = self.loss_method(out, labels)
+        out_X0 = out[:, 7:8]
+        out_X1 = out[:, 8:9]
+        out_X2 = out[:, 9:10]
+
+        fit1 = self.loss_method(out_X0, self.x_obs[:,0])
+        fit2 = self.loss_method(out_X1, self.x_obs[:,1])
+        fit3 = self.loss_method(out_X2, self.x_obs[:,2])
+
+        # 加权
+        obs_loss = self.weights[13]*fit1 + self.weights[14]*fit2 + self.weights[15]*fit3
+        return obs_loss
+
+        # 直接相加
+        # return  fit1+fit2+fit3
+
+    def loss_total(self):
+        y = self.net_y(self.t_train)
         params = self.params
-        ode_loss = self.Lorenz_system(t, y, params)
-        init_loss =self.loss_init()
-        return (0.1*ode_loss+obs_loss)+0.01*init_loss
+        ode_loss = self.ode_system(self.t_train, y, params)
+        # init_loss = self.loss_init()
+        obs_loss = self.loss_obs()
+        return 0.01*ode_loss+obs_loss
+
+    def output_transform(self,t, y):
+        idx = 358
+        k = (self.x_train[idx] - self.x_train[0]) / (self.t_train[idx] - self.t_train[0])
+        b = (self.t_train[idx] * self.x_train[0] - self.t_train[0] * self.x_train[idx]) / (self.t_train[idx] - self.t_train[0])
+        linear = k.clone().detach() * t + b.clone().detach()
+        idx = torch.full(t.shape, idx*0.01)
+        factor = torch.tanh(t) * torch.tanh(idx - t)
+        return linear + factor * torch.Tensor(
+            [1e-10, 1e-6, 1e-2, 1e-4, 1e-8, 1e-5, 0.01, 1e-4, 0.1, 1e2, 1e-5, 0.01, 1e2]) * y
 
     def train(self):
         model = self.dnn
@@ -154,7 +243,7 @@ class PINN_Model():
         decay_rate=0.3
         scheduler_c = torch.optim.lr_scheduler.StepLR(self.optimizer, step_size=num_epochs, gamma=decay_rate)
         for epoch in range(num_epochs):
-            loss = self.loss_func(self.t_train,self.x_train)
+            loss = self.loss_total()
             # 反向传播和优化
             self.optimizer.zero_grad()
             loss.backward()

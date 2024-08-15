@@ -93,7 +93,6 @@ def ode(t, y):
     dt2 = t - torch.tensor([60 * 3.0])
     dt3 = t - torch.tensor([60 * 4.5])
 
-
     dCdt = dde.grad.jacobian(y, t, i=0, j=0)
     dS0dt = dde.grad.jacobian(y, t, i=1, j=0)
     dMdt = dde.grad.jacobian(y, t, i=2, j=0)
@@ -192,6 +191,7 @@ variablefilename = "1106-结果.dat"
 variable = dde.callbacks.VariableValue(
     var_list_, period=callbackperiod, filename=variablefilename, precision=3
 )
+
 losshistory, train_state = model.train(
     epochs=maxepochs, display_every=1000, callbacks=[variable], disregard_previous_best=True
 )

@@ -28,18 +28,17 @@ def main():
     t_obs = t_obs.reshape((len(t_obs), 1))
     t_train = t_train.reshape((len(t_train), 1))
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    layers =[1,50,50,50,50,3]
+    layers =[1,100,100,100,100,100,13]
     params_init=np.array([0.7,0.4,0.4,0.0005,0.8])
     x_i = x_train[0,:]
     t_i = t_train[0,:]
-    num_epochs =50000
+    num_epochs = 50000
+    weights =[1e8, 1e9, 1e2 ,1e8, 1e8, 1e2, 1e-6, 1e7, 1e2, 1e-4, 1e10, 1e2, 1e-6, 1e9, 1e3, 1e-4]
 
-
-    net=net_model.PINN_Model(x_train, t_train,x_obs,t_obs,x_i,t_i,params_init,device,layers,num_epochs)
+    net=net_model.PINN_Model(x_train, t_train,x_obs,t_obs,x_i,t_i,params_init,device,layers,num_epochs,weights)
     net.train()
 
-
-
+    # ***************训练模型**************
 
 
 

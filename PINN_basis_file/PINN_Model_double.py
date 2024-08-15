@@ -124,8 +124,8 @@ class PINN_Model():
         self.dnn2 = DNN2(layers2).to(device)
         self.param_history =[]
         self.loss_method = nn.MSELoss()
-        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=1e-3, betas = (0.9,0.99),eps = 10**-15)
-        self.optimizer2 = torch.optim.Adam(self.dnn2.parameters(), lr=1e-3, betas=(0.9, 0.99), eps=10 ** -15)
+        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=5e-4, betas = (0.9,0.99),eps = 10**-15)
+        self.optimizer2 = torch.optim.Adam(self.dnn2.parameters(), lr=5e-4, betas=(0.9, 0.99), eps=10 ** -15)
         self.dnn.init_normal()
         self.dnn2.init_normal()
         # 创建 观测点的数据集
