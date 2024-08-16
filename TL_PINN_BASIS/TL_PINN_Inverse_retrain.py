@@ -4,12 +4,12 @@ import numpy as np
 import matplotlib.pyplot as plt
 from torch.autograd import grad
 from torch.utils.data import DataLoader, TensorDataset
-import PINN_Model as net_model
+import TL_PINN_Model as net_model
 import numpy as np
 
 def main():
     # ***************加载训练数据**************
-    data = np.load('labels2.npy', allow_pickle=True).item()
+    data = np.load('labels3.npy', allow_pickle=True).item()
     t_train = data['time']
     x_train = data['x']
     # 获取 x_train 的样本数
@@ -29,8 +29,9 @@ def main():
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     layers =[1,50,50,50,50,3]
     lr = 1e-3
-    net=net_model.PINN_Model(x_train, t_train,x_obs,t_obs,np.array([-8.0,7.0,27.0]),np.array([0.0]),np.array([5.0,10.0,1.0]),device,layers,20000,lr)
-    net.update_train('c1_model.pth')
+    epochs = 10000
+    path='c1_model.pth'
+    net=net_model.PINN_Model(x_train, t_train,x_obs,t_obs,np.array([-8.0,7.0,27.0]),np.array([0.0]),np.array([5.0,10.0,1.0]),device,epochs,lr,path,3)
     net.train()
 
 

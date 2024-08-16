@@ -2,8 +2,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import odeint
 
-C1true = 12
-C2true = 14
+C1true = 8
+C2true = 11
 C3true = 8 / 3
 
 # time points
@@ -32,10 +32,10 @@ x0 = [-8, 7, 27]
 # solve ODE
 x = odeint(LorezODE, x0, time)
 # 保存时间和结果到 labels.npy 文件
-np.save('labels2.npy', {'time': time, 'x': x})
+np.save('labels3.npy', {'time': time, 'x': x})
 
 # 加载并检查数据
-data = np.load('labels.npy', allow_pickle=True).item()
+data = np.load('labels3.npy', allow_pickle=True).item()
 # 分别赋值给对应变量
 time_loaded = data['time']
 x_loaded = data['x']

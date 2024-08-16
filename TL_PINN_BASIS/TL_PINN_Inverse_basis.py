@@ -9,7 +9,7 @@ import numpy as np
 
 def main():
     # ***************加载训练数据**************
-    data = np.load('labels.npy', allow_pickle=True).item()
+    data = np.load('labels3.npy', allow_pickle=True).item()
     t_train = data['time']
     x_train = data['x']
     # 获取 x_train 的样本数
@@ -29,9 +29,9 @@ def main():
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     layers =[1,50,50,50,50,3]
     lr = 1e-3
-    net=net_model.PINN_Model(x_train, t_train,x_obs,t_obs,np.array([-8.0,7.0,27.0]),np.array([0.0]),np.array([5.0,10.0,1.0]),device,layers,20000,lr)
+    net=net_model.PINN_Model(x_train, t_train,x_obs,t_obs,np.array([-8.0,7.0,27.0]),np.array([0.0]),np.array([5.0,10.0,1.0]),device,layers,10000,lr)
     net.train()
-    torch.save(net, 'c1_model.pth')
+    torch.save(net.dnn, 'c1_model.pth')
 
 
 
