@@ -163,9 +163,7 @@ net.apply_feature_transform(input_transform)
 def output_transform(t, y):
     idx = 358
     k = (data_y[idx] - data_y[0]) / (data_t[idx] - data_t[0])
-    b = (data_t[idx] * data_y[0] - data_t[0] * data_y[idx]) / (
-            data_t[idx] - data_t[0]
-    )
+    b = (data_t[idx] * data_y[0] - data_t[0] * data_y[idx]) / (data_t[idx] - data_t[0])
     linear = torch.as_tensor(k) * t + torch.as_tensor(b)
     factor = torch.tanh(t) * torch.tanh(idx - t)
     return linear + factor * torch.Tensor([1e-10, 1e-6, 1e-2, 1e-4, 1e-8, 1e-5, 0.01, 1e-4, 0.1, 1e2, 1e-5, 0.01, 1e2]) * y

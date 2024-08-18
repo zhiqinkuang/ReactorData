@@ -9,7 +9,7 @@ import numpy as np
 
 def main():
     # ***************加载训练数据**************
-    data = np.load('labels3.npy', allow_pickle=True).item()
+    data = np.load('labels2.npy', allow_pickle=True).item()
     t_train = data['time']
     x_train = data['x']
     # 获取 x_train 的样本数

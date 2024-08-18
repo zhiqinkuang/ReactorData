@@ -60,7 +60,7 @@ class DNN(nn.Module):
 
 
 class PINN_Model():
-    def __init__(self, input_x, input_t, x_obs, t_obs, x_i, t_i, params, device, layers,num_epochs,weights):
+    def __init__(self, input_x, input_t, x_obs, t_obs, x_i, t_i, params, device, layers,num_epochs,weights,lr):
         # 变为张量
         self.num_epochs=num_epochs
         self.x_train = torch.from_numpy(input_x).float().requires_grad_(True).to(device)
@@ -77,9 +77,9 @@ class PINN_Model():
         self.dnn = DNN(layers).to(device)
         self.dnn.register_parameter('params',self.params)
         self.loss_method = nn.MSELoss()
-        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=1e-2, betas = (0.9,0.99),eps = 10**-15)
+        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=lr, betas = (0.9,0.99),eps = 10**-15)
         self.dnn.init_normal()
-        self.weights =weights
+        self.weights = weights
         # 创建 观测点的数据集
 
 
@@ -205,10 +205,13 @@ class PINN_Model():
         out_X0 = out[:, 7:8]
         out_X1 = out[:, 8:9]
         out_X2 = out[:, 9:10]
+        obs1=self.x_obs[:,0].view(len(self.x_obs[:,0]), -1)
+        obs2=self.x_obs[:,1].view(len(self.x_obs[:,1]), -1)
+        obs3 = self.x_obs[:, 2].view(len(self.x_obs[:, 2]), -1)
 
-        fit1 = self.loss_method(out_X0, self.x_obs[:,0])
-        fit2 = self.loss_method(out_X1, self.x_obs[:,1])
-        fit3 = self.loss_method(out_X2, self.x_obs[:,2])
+        fit1 = self.loss_method(out_X0, obs1)
+        fit2 = self.loss_method(out_X1, obs2)
+        fit3 = self.loss_method(out_X2, obs3)
 
         # 加权
         obs_loss = self.weights[13]*fit1 + self.weights[14]*fit2 + self.weights[15]*fit3
@@ -223,7 +226,7 @@ class PINN_Model():
         ode_loss = self.ode_system(self.t_train, y, params)
         # init_loss = self.loss_init()
         obs_loss = self.loss_obs()
-        return 0.01*ode_loss+obs_loss
+        return ode_loss+obs_loss
 
     def output_transform(self,t, y):
         idx = 358

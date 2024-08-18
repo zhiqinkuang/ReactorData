@@ -85,10 +85,6 @@ class PINN_Model():
         if not isinstance(self.dnn, nn.Module):
             raise TypeError("Loaded model is not an instance of nn.Module")
         self.params=self.dnn.params
-
-        # 将 params 添加到模型中
-        # self.dnn.params = self.params
-
         self.loss_method = nn.MSELoss()
 
 

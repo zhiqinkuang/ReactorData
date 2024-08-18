@@ -62,13 +62,13 @@ class DNN2(nn.Module):
     def __init__(self, layers):
         super(DNN2, self).__init__()
         self.depth = len(layers) - 1
-        self.activation = nn.GELU  # Activation function for hidden layers
+        self.activation = nn.Tanh  # Activation function for hidden layers
         layer_list = list()
 
         # Create layers for the network
         for i in range(self.depth - 1):
             layer_list.append(('Linear_Layer_%d' % i, nn.Linear(layers[i], layers[i + 1])))  # Linear layer
-            layer_list.append(('GELU_Layer_%d' % i, self.activation()))  # Activation layer
+            layer_list.append(('Tanh_Layer_%d' % i, self.activation()))  # Activation layer
 
         # Add the final linear layer
         layer_list.append(('Linear_Layer_%d' % (self.depth - 1), nn.Linear(layers[-2], layers[-1])))
@@ -124,8 +124,8 @@ class PINN_Model():
         self.dnn2 = DNN2(layers2).to(device)
         self.param_history =[]
         self.loss_method = nn.MSELoss()
-        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=5e-4, betas = (0.9,0.99),eps = 10**-15)
-        self.optimizer2 = torch.optim.Adam(self.dnn2.parameters(), lr=5e-4, betas=(0.9, 0.99), eps=10 ** -15)
+        self.optimizer = torch.optim.Adam(self.dnn.parameters(),lr=1e-3, betas = (0.9,0.99),eps = 10**-15)
+        self.optimizer2 = torch.optim.Adam(self.dnn2.parameters(), lr=1e-3, betas=(0.9, 0.99), eps=10 ** -15)
         self.dnn.init_normal()
         self.dnn2.init_normal()
         # 创建 观测点的数据集
