@@ -221,7 +221,7 @@ class PINN_Model():
         ode_loss = self.ode_system(self.t_train, y, params)
         # init_loss = self.loss_init()
         obs_loss = self.loss_obs()
-        return 0.01*ode_loss+obs_loss
+        return ode_loss+obs_loss
 
     def output_transform(self,t, y):
         idx = 358

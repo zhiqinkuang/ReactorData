@@ -13,7 +13,7 @@ from scipy.io import loadmat
 
 # 引入的 all_data 类型为 list
 all_data = np.hsplit(np.loadtxt("改变单位-实验2.dat"), [1])
-#  hsplit 后将时间与数据分开  返回值为数组
+#  hsplit 后将时间与数据分开返回值为数组
 
 t = all_data[0]
 y = all_data[1]
@@ -120,7 +120,7 @@ def ode(t, y):
         dY0dt - (ki * M * C) + (ktb + ktH * H2 + kd + kCSA0 * S0 + s) * Y0,
         dY1dt - (ki * M * C) - (kp * M * Y0) + (ktb + ktH * H2 + kd + kCSA0 * S0 + kCSA * SX0 + s) * Y1 - kCSA * SX1 * Y0,
         dY2dt - (ki * M * C) - (kp * M * (Y0 + 2 * Y1)) + (ktb + ktH * H2 + kd + kCSA0 * S0 + kCSA * SX0 + s) * Y2 - kCSA * SX2 * Y0,
-
+        # 这里x0 x1 x2 其实是 文献里面的N0 N1 N2
         dX0dt - ki * M * C + s * Y0 + s * X0 + s * SX0,
         dX1dt - ki * M * C - kp * M * Y0 + s * Y1 + s * X1 + s * SX1,
         dX2dt - ki * M * C - kp * M * Y0 - 2 * kp * M * Y1 + s * Y2 + s * X2 + s * SX2,

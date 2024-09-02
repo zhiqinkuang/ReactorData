@@ -22,7 +22,7 @@ class DNN(nn.Module):
     def __init__(self, layers):
         super(DNN, self).__init__()
         self.depth = len(layers) - 1
-        self.activation = nn.GELU()  # 激活函数
+        self.activation = nn.Tanh()  # 激活函数
         layer_list = list()
 
         for i in range(self.depth - 1):
