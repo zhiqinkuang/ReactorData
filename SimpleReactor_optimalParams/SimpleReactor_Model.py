@@ -1,3 +1,5 @@
+# Model revision 2026-11-18: slots 7:10 are total moments N0,N1,N2.
+# Legacy X0/X1/X2 names in this module refer to total moments, not dead chains.
 import torch
 import torch.nn as nn
 import time
@@ -60,9 +62,15 @@ class DNN(nn.Module):
 
 
 class PINN_Model():
-    def __init__(self, input_x, input_t, x_obs, t_obs, x_i, t_i, params, device, layers,num_epochs,weights,lr):
+    def __init__(self, input_x, input_t, x_obs, t_obs, x_i, t_i, params, device, layers,num_epochs,weights,lr,
+                 gradient_weight=0.0, loss_threshold=None):
         # 变为张量
         self.num_epochs=num_epochs
+        self.gradient_weight = gradient_weight
+        self.loss_threshold = loss_threshold
+        order = np.argsort(t_obs.reshape(-1))
+        x_obs = x_obs[order]
+        t_obs = t_obs[order]
         self.x_train = torch.from_numpy(input_x).float().requires_grad_(True).to(device)
         self.t_train = torch.from_numpy(input_t).float().requires_grad_(True).to(device)
         x_obs= torch.from_numpy(x_obs).float().requires_grad_(True).to(device)
@@ -123,9 +131,9 @@ class PINN_Model():
         tau = 10
         s = 60 * 1 / 600
 
-        dt1 = t - torch.tensor([60 * 1.5*0.01])
-        dt2 = t - torch.tensor([60 * 3.0*0.01])
-        dt3 = t - torch.tensor([60 * 4.5*0.01])
+        dt1 = t - t.new_tensor([60 * 1.5 * 0.01])
+        dt2 = t - t.new_tensor([60 * 3.0 * 0.01])
+        dt3 = t - t.new_tensor([60 * 4.5 * 0.01])
 
         # 导入估计参数
         kp_ = params[0]
@@ -147,19 +155,20 @@ class PINN_Model():
         kCSA = kCSA0
 
         # 微分方程
-        dCdt   = torch.autograd.grad(outputs=C, inputs=t, grad_outputs=torch.ones_like(C), create_graph=True)[0]
-        dS0dt  = torch.autograd.grad(outputs=S0, inputs=t, grad_outputs=torch.ones_like(S0), create_graph=True)[0]
-        dMdt   = torch.autograd.grad(outputs=M, inputs=t, grad_outputs=torch.ones_like(M), create_graph=True)[0]
-        dH2dt  = torch.autograd.grad(outputs=H2, inputs=t, grad_outputs=torch.ones_like(H2), create_graph=True)[0]
-        dY0dt  = torch.autograd.grad(outputs=Y0, inputs=t, grad_outputs=torch.ones_like(Y0), create_graph=True)[0]
-        dY1dt  = torch.autograd.grad(outputs=Y1, inputs=t, grad_outputs=torch.ones_like(Y1), create_graph=True)[0]
-        dY2dt  = torch.autograd.grad(outputs=Y2, inputs=t, grad_outputs=torch.ones_like(Y2), create_graph=True)[0]
-        dX0dt  = torch.autograd.grad(outputs=X0, inputs=t, grad_outputs=torch.ones_like(X0), create_graph=True)[0]
-        dX1dt  = torch.autograd.grad(outputs=X1, inputs=t, grad_outputs=torch.ones_like(X1), create_graph=True)[0]
-        dX2dt  = torch.autograd.grad(outputs=X2, inputs=t, grad_outputs=torch.ones_like(X2), create_graph=True)[0]
-        dSX0dt = torch.autograd.grad(outputs=SX0, inputs=t, grad_outputs=torch.ones_like(SX0), create_graph=True)[0]
-        dSX1dt = torch.autograd.grad(outputs=SX1, inputs=t, grad_outputs=torch.ones_like(SX1), create_graph=True)[0]
-        dSX2dt = torch.autograd.grad(outputs=SX2, inputs=t, grad_outputs=torch.ones_like(SX2), create_graph=True)[0]
+        time_scale = 100.0
+        dCdt   = torch.autograd.grad(outputs=C, inputs=t, grad_outputs=torch.ones_like(C), create_graph=True)[0] / time_scale
+        dS0dt  = torch.autograd.grad(outputs=S0, inputs=t, grad_outputs=torch.ones_like(S0), create_graph=True)[0] / time_scale
+        dMdt   = torch.autograd.grad(outputs=M, inputs=t, grad_outputs=torch.ones_like(M), create_graph=True)[0] / time_scale
+        dH2dt  = torch.autograd.grad(outputs=H2, inputs=t, grad_outputs=torch.ones_like(H2), create_graph=True)[0] / time_scale
+        dY0dt  = torch.autograd.grad(outputs=Y0, inputs=t, grad_outputs=torch.ones_like(Y0), create_graph=True)[0] / time_scale
+        dY1dt  = torch.autograd.grad(outputs=Y1, inputs=t, grad_outputs=torch.ones_like(Y1), create_graph=True)[0] / time_scale
+        dY2dt  = torch.autograd.grad(outputs=Y2, inputs=t, grad_outputs=torch.ones_like(Y2), create_graph=True)[0] / time_scale
+        dX0dt  = torch.autograd.grad(outputs=X0, inputs=t, grad_outputs=torch.ones_like(X0), create_graph=True)[0] / time_scale
+        dX1dt  = torch.autograd.grad(outputs=X1, inputs=t, grad_outputs=torch.ones_like(X1), create_graph=True)[0] / time_scale
+        dX2dt  = torch.autograd.grad(outputs=X2, inputs=t, grad_outputs=torch.ones_like(X2), create_graph=True)[0] / time_scale
+        dSX0dt = torch.autograd.grad(outputs=SX0, inputs=t, grad_outputs=torch.ones_like(SX0), create_graph=True)[0] / time_scale
+        dSX1dt = torch.autograd.grad(outputs=SX1, inputs=t, grad_outputs=torch.ones_like(SX1), create_graph=True)[0] / time_scale
+        dSX2dt = torch.autograd.grad(outputs=SX2, inputs=t, grad_outputs=torch.ones_like(SX2), create_graph=True)[0] / time_scale
 
         # 输出微分方程误差
         fit1 = dCdt + (ki * M + kd + s) * C - (ktb + ktH * H2 + kCSA0 * S0) * Y0 - Cin
@@ -171,9 +180,9 @@ class PINN_Model():
         fit6 = dY1dt - (ki * M * C) - (kp * M * Y0) + (ktb + ktH * H2 + kd + kCSA0 * S0 + kCSA * SX0 + s) * Y1 - kCSA * SX1 * Y0
         fit7 = dY2dt - (ki * M * C) - (kp * M * (Y0 + 2 * Y1)) + (ktb + ktH * H2 + kd + kCSA0 * S0 + kCSA * SX0 + s) * Y2 - kCSA * SX2 * Y0
 
-        fit8 = dX0dt - ki * M * C + s * Y0 + s * X0 + s * SX0
-        fit9 = dX1dt - ki * M * C - kp * M * Y0 + s * Y1 + s * X1 + s * SX1
-        fit10 = dX2dt - ki * M * C - kp * M * Y0 - 2 * kp * M * Y1 + s * Y2 + s * X2 + s * SX2
+        fit8 = dX0dt - ki * M * C + s * X0
+        fit9 = dX1dt - ki * M * C - kp * M * Y0 + s * X1
+        fit10 = dX2dt - ki * M * C - kp * M * Y0 - 2 * kp * M * Y1 + s * X2
 
         fit11 = dSX0dt - kCSA0 * S0 * Y0 + s * SX0
         fit12 = dSX1dt - (kCSA0 * S0 + kCSA * SX0) * Y1 + (kCSA * Y0 + s) * SX1
@@ -220,22 +229,44 @@ class PINN_Model():
         # 直接相加
         # return  fit1+fit2+fit3
 
+    def loss_gradient(self):
+        if self.gradient_weight == 0.0 or len(self.t_obs) < 2:
+            return torch.zeros((), device=self.t_obs.device)
+
+        midpoint = ((self.t_obs[1:] + self.t_obs[:-1]) / 2).detach().requires_grad_(True)
+        prediction = self.net_y(midpoint)[:, 7:10]
+        prediction_gradient = torch.cat([
+            torch.autograd.grad(
+                outputs=prediction[:, index:index + 1],
+                inputs=midpoint,
+                grad_outputs=torch.ones_like(prediction[:, index:index + 1]),
+                create_graph=True
+            )[0]
+            for index in range(3)
+        ], dim=1)
+        observed_gradient = (
+            (self.x_obs[1:] - self.x_obs[:-1]) /
+            (self.t_obs[1:] - self.t_obs[:-1])
+        )
+        scale = observed_gradient.abs().mean(dim=0, keepdim=True).detach().clamp_min(1e-12)
+        gradient_loss = self.loss_method(
+            prediction_gradient / scale,
+            observed_gradient / scale
+        )
+        return self.gradient_weight * gradient_loss
+
     def loss_total(self):
         y = self.net_y(self.t_train)
         params = self.params
         ode_loss = self.ode_system(self.t_train, y, params)
         # init_loss = self.loss_init()
         obs_loss = self.loss_obs()
-        return ode_loss+obs_loss
+        gradient_loss = self.loss_gradient()
+        return ode_loss + obs_loss + gradient_loss
 
     def output_transform(self,t, y):
-        idx = 358
-        k = (self.x_train[idx] - self.x_train[0]) / (self.t_train[idx] - self.t_train[0])
-        b = (self.t_train[idx] * self.x_train[0] - self.t_train[0] * self.x_train[idx]) / (self.t_train[idx] - self.t_train[0])
-        linear = k.clone().detach() * t + b.clone().detach()
-        idx = torch.full(t.shape, idx*0.01)
-        factor = torch.tanh(t) * torch.tanh(idx - t)
-        return linear + factor * torch.Tensor(
+        factor = torch.tanh(t)
+        return self.x_train[0].detach() + factor * y.new_tensor(
             [1e-10, 1e-6, 1e-2, 1e-4, 1e-8, 1e-5, 0.01, 1e-4, 0.1, 1e2, 1e-5, 0.01, 1e2]) * y
 
     def train(self):
@@ -243,6 +274,7 @@ class PINN_Model():
         model.xavier_init()
         num_epochs = self.num_epochs
         start_time = time.time()
+        epoch_to_threshold = None
         decay_rate=0.3
         scheduler_c = torch.optim.lr_scheduler.StepLR(self.optimizer, step_size=num_epochs, gamma=decay_rate)
         for epoch in range(num_epochs):
@@ -252,12 +284,20 @@ class PINN_Model():
             loss.backward()
             self.optimizer.step()
             scheduler_c.step()
+            if self.loss_threshold is not None and epoch_to_threshold is None and loss.item() <= self.loss_threshold:
+                epoch_to_threshold = epoch + 1
             if (epoch + 1) % 100 == 0:
-                print(f'Epoch [{epoch + 1}/{num_epochs}], Loss: {loss.item():.4f}')
+                print(f'Epoch [{epoch + 1}/{num_epochs}], Loss: {loss.item():.4f}', flush=True)
         end_time = time.time()  # 记录训练结束时间
-        print("训练完成")
-        print("训练时间：{:.2f}秒".format(end_time - start_time))
-        print("最终params",self.params)
+        print("训练完成", flush=True)
+        print("训练时间：{:.2f}秒".format(end_time - start_time), flush=True)
+        print("最终params",self.params, flush=True)
+        return {
+            "elapsed_seconds": end_time - start_time,
+            "epochs_to_threshold": epoch_to_threshold,
+            "final_loss": loss.item(),
+            "estimated_params": self.params.detach().cpu().numpy().tolist()
+        }
 
 
 

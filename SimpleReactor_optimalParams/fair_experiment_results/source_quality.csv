@@ -1,0 +1,3 @@
+source_grade,checkpoint,parameter_mape,observation_loss,ode_loss
+C1,/Users/kuangzhiqin/PycharmProjects/data-ehance/code/聚丙烯参数估计/SimpleReactor_optimalParams/fair_experiment_results/checkpoints/C1_seed11_epoch5000.pth,875.8717651367188,0.20616574585437775,0.18163037300109863
+C2,/Users/kuangzhiqin/PycharmProjects/data-ehance/code/聚丙烯参数估计/SimpleReactor_optimalParams/fair_experiment_results/checkpoints/C2_seed11_epoch5000.pth,768.186279296875,0.15679381787776947,0.17177769541740417

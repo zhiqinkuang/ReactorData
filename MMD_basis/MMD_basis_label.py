@@ -35,19 +35,14 @@ class MMD_loss(nn.Module):
         loss = torch.mean(XX + YY - XY - YX)
         return loss
 
-# 创建两个数据分布的样本
-data1 = np.load('labels.npy', allow_pickle=True).item()
-source_np = data1['x']
-data2 = np.load('labels2.npy', allow_pickle=True).item()
-target_np = data2['x']
+if __name__ == '__main__':
+    # 加载两个待比较的数据分布
+    data1 = np.load('labels.npy', allow_pickle=True).item()
+    source_np = data1['x']
+    data2 = np.load('labels2.npy', allow_pickle=True).item()
+    target_np = data2['x']
 
-# 转换为PyTorch张量
-source = torch.from_numpy(source_np)
-target = torch.from_numpy(target_np)
-
-# 定义MMD_loss实例
-mmd_loss = MMD_loss(kernel_mul=2.0, kernel_num=5)
-
-# 计算MMD损失
-loss = mmd_loss(source, target)
-print('MMD Loss:', loss.item())
+    source = torch.from_numpy(source_np)
+    target = torch.from_numpy(target_np)
+    mmd_loss = MMD_loss(kernel_mul=2.0, kernel_num=5)
+    print('MMD Loss:', mmd_loss(source, target).item())

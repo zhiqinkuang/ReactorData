@@ -1,8 +1,11 @@
+# Model revision 2026-11-18: slots 7:10 are total moments N0,N1,N2.
+# Legacy X0/X1/X2 names in this module refer to total moments, not dead chains.
 import numpy as np
 from scipy.integrate import solve_ivp
 import matplotlib.pyplot as plt
+from pathlib import Path
 # 加载数据并分割成时间和相应的数据
-all_data = np.hsplit(np.loadtxt("改变单位-实验2.dat"), [1])
+all_data = np.hsplit(np.loadtxt(Path(__file__).with_name("改变单位-实验2.dat")), [1])
 
 t = all_data[0]  # 时间数据
 y = all_data[1]  # 其他数据
@@ -59,11 +62,42 @@ init_state = [
 
 def params():
     # 存放参数
-    kp_ = 0.9
-    ktb_ = 0.45
-    ktH_ = 0.5
-    kd_ = 0.001
-    kCSA0_ = 0.85
+    # 参数组合1
+    # kp_ = 0.9
+    # ktb_ = 0.45
+    # ktH_ = 0.5
+    # kd_ = 0.001
+    # kCSA0_ = 0.85
+    # 参数组合2
+    # kp_ = 0.85
+    # ktb_ = 0.5
+    # ktH_ = 0.5
+    # kd_ = 0.001
+    # kCSA0_ = 0.9
+    # 参数组合3
+    # kp_ = 0.83
+    # ktb_ = 0.5
+    # ktH_ = 0.5
+    # kd_ = 0.001
+    # kCSA0_ = 0.92
+    # 参数组合4
+    # kp_ = 0.92
+    # ktb_ = 0.45
+    # ktH_ = 0.5
+    # kd_ = 0.001
+    # kCSA0_ = 0.82
+    # 参数组合5
+    # kp_ = 0.93
+    # ktb_ = 0.45
+    # ktH_ = 0.5
+    # kd_ = 0.001
+    # kCSA0_ = 0.8
+    # 参数组合6
+    kp_ = 0.94
+    ktb_ = 0.43
+    ktH_ = 0.4
+    kd_ = 0.0012
+    kCSA0_ = 0.81
     params_const = np.array([kp_, ktb_, ktH_, kd_, kCSA0_])
     return params_const
 
@@ -118,9 +152,9 @@ def step(t, state, params_const):
     stateOut[5] = -(-(ki * M * C) - (kp * M * Y0) + (ktb + ktH * H2 + kd + kCSA0 * S0 + kCSA * SX0 + s) * Y1 - kCSA * SX1 * Y0)
     stateOut[6] = -(-(ki * M * C) - (kp * M * (Y0 + 2 * Y1)) + (ktb + ktH * H2 + kd + kCSA0 * S0 + kCSA * SX0 + s) * Y2 - kCSA * SX2 * Y0)
 
-    stateOut[7] = -(-ki * M * C + s * Y0 + s * X0 + s * SX0)
-    stateOut[8] = -(-ki * M * C - kp * M * Y0 + s * Y1 + s * X1 + s * SX1)
-    stateOut[9] = -(-ki * M * C - kp * M * Y0 - 2 * kp * M * Y1 + s * Y2 + s * X2 + s * SX2)
+    stateOut[7] = -(-ki * M * C + s * X0)
+    stateOut[8] = -(-ki * M * C - kp * M * Y0 + s * X1)
+    stateOut[9] = -(-ki * M * C - kp * M * Y0 - 2 * kp * M * Y1 + s * X2)
 
     stateOut[10] = -(-kCSA0 * S0 * Y0 + s * SX0)
     stateOut[11] = -(-(kCSA0 * S0 + kCSA * SX0) * Y1 + (kCSA * Y0 + s) * SX1)
@@ -128,15 +162,17 @@ def step(t, state, params_const):
 
     return stateOut
 
-def main(init_state, stable_point=359):
-    params_const = params()
+def main(init_state, stable_point=359, params_const=None, verbose=True):
+    if params_const is None:
+        params_const = params()
     init_state = np.array(init_state).flatten()
     t0 = 0
     ts = 1
 
     pp_all_data = np.zeros((stable_point, 13))
     for i in range(stable_point):
-        print(f"Iteration {i}: Initial state = {init_state}")
+        if verbose:
+            print(f"Iteration {i}: Initial state = {init_state}")
         pp_all_data[i, :] = init_state
         sol2 = solve_ivp(lambda t, state: step(t, state, params_const), [t0, t0 + ts], init_state, method='BDF'  )
         t = sol2.t.T
@@ -146,6 +182,19 @@ def main(init_state, stable_point=359):
 
         # init_state = sol2.y[:, -1]  # 更新初始状态
     return pp_all_data
+
+def generate_dataset(output_path, params_const, stable_point=359):
+    """使用指定动力学参数生成可复现实验数据集。"""
+    state = main(init_state, stable_point, np.asarray(params_const, dtype=float), verbose=False)
+    time = np.arange(stable_point, dtype=float).reshape(-1, 1)
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(
+        output_path,
+        time=time,
+        state=state,
+        params=np.asarray(params_const, dtype=float)
+    )
 
 # 极速
 def result(state):
@@ -207,5 +256,14 @@ def plot_out(t,Mn,Mw,PDI):
 if __name__ == '__main__':
     res = main(init_state)
     Mn, Mw, PDI=result(res)
+    # 将res 和 data_t 数据保持到dat文件里面
+    np.save('label6.npy', {'time': data_t, 'x': res})
+    # 加载并检查数据
+    data = np.load('label6.npy', allow_pickle=True).item()
+    # 分别赋值给对应变量
+    time_loaded = data['time']
+    x_loaded = data['x']
     plot_out(data_t, Mn, Mw, PDI)
     print(result)
+    print("res:", res)
+    print("x:", x_loaded)
